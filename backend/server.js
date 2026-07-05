@@ -6,83 +6,37 @@ require('dotenv').config();
 const app = express();
 const PORT = process.env.PORT || 8000;
 
-app.use(cors({
-    origin: '*',
-    methods: ['GET', 'POST', 'PUT', 'DELETE'],
-    allowedHeaders: ['Content-Type', 'Authorization']
-}));
+app.use(cors({ origin: '*', methods: ['GET', 'POST', 'PUT', 'DELETE'], allowedHeaders: ['Content-Type', 'Authorization'] }));
 app.use(express.json());
 
-// Sinkronisasi otomatis tabel ke PostgreSQL
 sequelize.sync({ alter: true })
     .then(() => console.log('[DATABASE] Sukses sinkronisasi tabel resep & komentar!'))
-    .catch(err => console.log('[DATABASE ERROR] Gagal sinkronisasi: ' + err));
+    .catch(err => console.log('[DATABASE ERROR] Gagal: ' + err));
 
-// --- API CRUD RESEP ---
+// API CRUD RESEP
 app.post('/api/recipes', async (req, res) => {
-    try {
-        const { title, ingredients, steps } = req.body;
-        const newRecipe = await Recipe.create({ title, ingredients, steps });
-        res.status(201).json(newRecipe);
-    } catch (error) { res.status(500).json({ error: error.message }); }
+    try { res.status(201).json(await Recipe.create(req.body)); } catch (e) { res.status(500).json({ error: e.message }); }
 });
-
 app.get('/api/recipes', async (req, res) => {
-    try {
-        const recipes = await Recipe.findAll();
-        res.json(recipes);
-    } catch (error) { res.status(500).json({ error: error.message }); }
+    try { res.json(await Recipe.findAll()); } catch (e) { res.status(500).json({ error: e.message }); }
 });
-
 app.get('/api/recipes/:id', async (req, res) => {
-    try {
-        const recipe = await Recipe.findByPk(req.params.id, { include: Comment });
-        if (!recipe) return res.status(404).json({ message: 'Resep tidak ditemukan' });
-        res.json(recipe);
-    } catch (error) { res.status(500).json({ error: error.message }); }
+    try { const r = await Recipe.findByPk(req.params.id, { include: Comment }); if (!r) return res.status(404).json({ message: 'Tidak ditemukan' }); res.json(r); } catch (e) { res.status(500).json({ error: e.message }); }
 });
-
 app.put('/api/recipes/:id', async (req, res) => {
-    try {
-        const { title, ingredients, steps } = req.body;
-        const recipe = await Recipe.findByPk(req.params.id);
-        if (!recipe) return res.status(404).json({ message: 'Resep tidak ditemukan' });
-        await recipe.update({ title, ingredients, steps });
-        res.json({ message: 'Resep berhasil diperbarui', recipe });
-    } catch (error) { res.status(500).json({ error: error.message }); }
+    try { const r = await Recipe.findByPk(req.params.id); if (!r) return res.status(404).json({ message: 'Tidak ditemukan' }); await r.update(req.body); res.json(r); } catch (e) { res.status(500).json({ error: e.message }); }
 });
-
 app.delete('/api/recipes/:id', async (req, res) => {
-    try {
-        const recipe = await Recipe.findByPk(req.params.id);
-        if (!recipe) return res.status(404).json({ message: 'Resep tidak ditemukan' });
-        await recipe.destroy();
-        res.json({ message: 'Resep berhasil dihapus' });
-    } catch (error) { res.status(500).json({ error: error.message }); }
+    try { const r = await Recipe.findByPk(req.params.id); if (!r) return res.status(404).json({ message: 'Tidak ditemukan' }); await r.destroy(); res.json({ message: 'Dihapus' }); } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-// --- API CRUD KOMENTAR ---
+// API CRUD KOMENTAR
 app.post('/api/recipes/:recipeId/comments', async (req, res) => {
-    try {
-        const { username, comment_text } = req.body;
-        const newComment = await Comment.create({ username, comment_text, recipeId: req.params.recipeId });
-        res.status(201).json(newComment);
-    } catch (error) { res.status(500).json({ error: error.message }); }
+    try { res.status(201).json(await Comment.create({ ...req.body, recipeId: req.params.recipeId })); } catch (e) { res.status(500).json({ error: e.message }); }
 });
-
 app.delete('/api/comments/:id', async (req, res) => {
-    try {
-        const comment = await Comment.findByPk(req.params.id);
-        if (!comment) return res.status(404).json({ message: 'Komentar tidak ditemukan' });
-        await comment.destroy();
-        res.json({ message: 'Komentar berhasil dihapus' });
-    } catch (error) { res.status(500).json({ error: error.message }); }
+    try { const c = await Comment.findByPk(req.params.id); if (!c) return res.status(404).json({ message: 'Tidak ditemukan' }); await c.destroy(); res.json({ message: 'Dihapus' }); } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-app.get('/', (req, res) => {
-    res.send('Server Backend DapurKita Berhasil Berjalan di Port 8000!');
-});
-
-app.listen(PORT, () => {
-    console.log(`Server berjalan dengan aman di http://localhost:${PORT}`);
-});
+app.get('/', (req, res) => res.send('Server Backend DapurKita Berhasil Berjalan di Port 8000!'));
+app.listen(PORT, () => console.log(`Server berjalan dengan aman di http://localhost:${PORT}`));
